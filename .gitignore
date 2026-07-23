@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 配置文件 (含账号密码,不要提交)
+config.py
+
+# 导出结果
+jira_result.csv
+jira_result.json
+jira_result.xlsx
+
+# IDE
+.vscode/
+.idea/
+
+# ===== 测试结果反馈内容自动生成系统 项目特定 =====
+# 运行时本地数据（数据库、缓存、日志）
+data/database.db
+data/*.db
+data/*.db-journal
+data/logs/
+data/downloaded_templates/
+
+# PyInstaller 打包产物
+build/
+dist/
+*.spec
+
+# 本地环境与测试产物
+.env
+.pytest_cache/
+.coverage
+htmlcov/
+

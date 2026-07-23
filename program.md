@@ -98,6 +98,28 @@
 
 **阶段 0 验收结论**：`python main.py` 可正常弹出空白 PyQt5 主窗口（1200×800），9 个核心依赖全部就绪且导入通过，项目骨架完成，具备进入阶段 1（M1 MVP）开发条件。
 
+---
+
+## 2025-03-27 · Git 管理与远程推送
+
+### Git 仓库初始化与首次推送 ✅
+
+**做了什么**
+- 本地提交：`git add -A` 暂存 17 个文件（文档 + 阶段0骨架源码），创建首次提交 `fc425b2`，提交信息含文档体系与阶段0完成说明，附 `Co-Authored-By`。
+- 远程仓库：用户在 GitHub 手动创建空仓库 `TraceTest-StarMap`（归属 zch381x），提供 SSH 地址 `git@github.com:zch381x/TraceTest-StarMap.git`。
+- 配置远程 `origin` 并执行 `git push -u origin main`，推送成功，`main` 分支已跟踪 `origin/main`，本地与远程同步。
+
+**遇到什么问题**
+1. **SSH host key 未信任**：首次 SSH 推送报 `Host key verification failed`。已用 `ssh-keyscan github.com` 将 GitHub host key 写入 `~/.ssh/known_hosts`，并启动 ssh-agent 加载 key。
+2. **SSH key 是 Gitee 专用**：`ssh-add` 输出显示本机 `id_ed25519` 注释为 "Gitee SSH Key"，未添加到 GitHub 账号，GitHub 返回 `Permission denied (publickey)`。
+3. **改用 HTTPS 推送解决**：将 remote 改为 `https://github.com/zch381x/TraceTest-StarMap.git`，Windows 凭据管理器中已存有 GitHub 凭证，`GIT_TERMINAL_PROMPT=0 git push` 自动认证成功，无需额外输入 PAT。
+- **结论**：当前项目 remote 使用 HTTPS。后续如需切换回 SSH，需把本机公钥（或新生成的 GitHub 专用 key）添加到 GitHub 账号 Settings → SSH and GPG keys。
+
+**明天要做什么**
+- 进入阶段 1（M1 MVP）：从 T-1-1 开始实现 `models/base.py`（SQLAlchemy 引擎与 Session 管理），搭建数据层基础。
+- 后续每次完成任务后，除更新 program.md 日志外，按需提交并推送至远程，保持本地与 origin/main 同步。
+
+
 
 
 

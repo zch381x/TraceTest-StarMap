@@ -119,6 +119,112 @@
 - 进入阶段 1（M1 MVP）：从 T-1-1 开始实现 `models/base.py`（SQLAlchemy 引擎与 Session 管理），搭建数据层基础。
 - 后续每次完成任务后，除更新 program.md 日志外，按需提交并推送至远程，保持本地与 origin/main 同步。
 
+---
+
+## 2025-03-27 · 阶段 1 M1 MVP（核心生成闭环）
+
+### T-1-1 ~ T-1-3：数据层与预置数据 ✅
+
+**做了什么**
+- T-1-1：实现 `models/base.py`（SQLAlchemy 引擎、Session 工厂、`session_scope` 上下文管理器、`init_db` 建表入口）与 `models/base_model.py`（DeclarativeBase）。数据库存于 `data/database.db`，`check_same_thread=False` 适配 PyQt 信号槽跨线程。
+- T-1-2：实现 5 张表 ORM 模型（template/case/generation_log/data_source/system_config），字段、类型、约束、索引严格对齐技术方案第 3 章。建表验证：5 表齐全，索引齐全（templates 2 个、cases 1 个、generation_logs 2 个、data_source 1 个、system_config 1 个）。
+- T-1-3：实现 `core/config_seed.py` 预置 7 项系统配置（缺陷阈值、概述阈值、占比阈值、Block 原因、环境列表、颜色方案、风险模板），幂等写入。配套实现 `utils/color_scheme.py`（颜色 Hex 固定值）与 `utils/template_variables.py`（10 个预设变量 + 10 个固定环境）。
+
+**遇到什么问题**
+- SQLAlchemy 2.0 中 `Real` 类型应写为 `REAL`（`from sqlalchemy import REAL`），首版用 `Real` 导入失败，已修正。
+- `default=datetime.now` 在导入时即被求值，改为 `default=_now` 工厂函数避免此问题。
+
+**明天要做什么**
+- T-1-4 ~ T-1-7：实现 ImportService 数据导入（Excel/CSV/JSON 解析 + 字段校验 + 缓存）与 ImportDialog 导入对话框。
+
+### T-1-4 ~ T-1-7：数据输入模块 ✅
+
+**做了什么**
+- T-1-4/5/6：实现 `core/import_service.py`（ImportService）+ `core/data_source_types.py`（4 类数据源枚举与字段映射规范）。支持 Excel/CSV/JSON 三格式解析为统一 records，字段别名映射、必填字段级校验、解析结果缓存入 `data_source_configs.data_cache`。测试计划与缺陷两类数据源适配完成。
+- T-1-7：实现 `ui/import_dialog.py`（ImportDialog），支持拖拽文件 + 按钮选择 + 导入后预览表格。
+- 创建测试 fixtures（defects.xlsx 6 条、test_plan.csv、defects.json），验证 Excel/CSV/JSON 导入、缓存读取、预览、必填校验、类型校验全部通过。
+
+**遇到什么问题**
+- CSV 编码兼容：Windows 导出的 CSV 常为 GBK，解析器按 utf-8-sig/utf-8/gbk/gb18030 顺序回退，避免乱码。
+
+**明天要做什么**
+- T-1-8 ~ T-1-10：实现 TemplateService（CRUD/版本/变量提取）+ Excel 模板导入 + 模板编辑器对话框。
+
+### T-1-8 ~ T-1-10：模板管理模块 ✅
+
+**做了什么**
+- T-1-8/9：实现 `core/template_service.py`（TemplateService）：模板 CRUD、分类、版本管理（更新时版本号+1 并保存历史快照、回滚、发布）、变量提取（识别 `{var}`/`{% for %}`/`{% if %}`/`{{loop.index}}`/`{{var.attr}}`）、Excel 模板导入（三列规范：标题/变量/展示规则 → 内部 Jinja2 格式）。
+- 实现 `core/template_seed.py` 预置标准版 V3.0 模板（对齐 PRD 附录 10.1）。
+- T-1-10：实现 `ui/template_editor_dialog.py`（TemplateEditorDialog）：代码编辑器（等宽字体）+ 实时变量提取展示 + 保存。
+- 验证：Excel 模板导入、标准模板预置（幂等）、变量提取（simple_vars 5/loop_vars 7/if_vars 6/double_vars 7/uses_loop_index）、更新版本递增、发布全部通过。
+
+**遇到什么问题**
+- 无重大问题。模板语法混用单括号 `{result}` 与双括号 `{{item.name}}`，在生成引擎预处理阶段统一转换（见 T-1-17）。
+
+**明天要做什么**
+- T-1-11 ~ T-1-18：实现核心生成引擎（规则 1~8）+ 缺陷分析器 + 覆盖分析器 + Jinja2 渲染 + HtmlRenderer 颜色标记。
+
+### T-1-11 ~ T-1-18：核心生成引擎与颜色标记 ✅
+
+**做了什么**
+- T-1-12：实现 `core/defect_analyzer.py`（DefectAnalyzer）：缺陷分布统计（总数/P0/P1 数量与占比、模块缺陷计数、缺陷过多模块）+ 主要问题筛选（P0 全列 + P1 主流程关键字筛选 + 平台分组 + 组内按严重等级与创建时间排序）。
+- T-1-13：实现 `core/coverage_analyzer.py`（CoverageAnalyzer）：规则 5 不充分识别（缺陷数超阈值/P0P1 阻塞/环境问题）+ 规则 6 未覆盖识别（方法一：计划 vs 范围；方法二：未执行用例 Block/NA 标记）。
+- T-1-11/14/15/16/17：实现 `core/generation_engine.py`（GenerationEngine）：规则 1（结果手动选择，不自动判定）、规则 2（时间半天粒度）、规则 3（环境逗号分隔）、规则 4（不夸大原则）、规则 7（概述段落填空）、规则 8（主要问题），Jinja2 渲染 + 空值章节自动隐藏（`{% if %}`）。配套 `utils/date_parser.py` 日期解析。
+- T-1-18：实现 `utils/html_renderer.py`（HtmlRenderer）：纯文本 → 富文本 HTML，应用 5 条颜色标记规则（通过绿色/不通过红色/占比超阈值红色/P0 红色加粗/主要风险橙色）。
+- 端到端验证：规则 1 未选结果正确报错；规则 2~8 全部正确填充；颜色标记含 #DD0000 与 P0 加粗；空值章节隐藏；耗时 246ms（≤3s）。
+
+**遇到什么问题**
+- **Jinja2 渲染报 `TemplateSyntaxError: expected token ':', got '}'`**：根因是同时做了"预处理 `{var}`→`{{var}}`"和"设置 Jinja2 单括号分隔符 `variable_start_string='{'`"，两者冲突导致 `{{result}}` 被解析为变量名 `{result`。修正：移除自定义分隔符，只用默认 `{{ }}` + 预处理。修正后渲染正常。
+
+**明天要做什么**
+- T-1-19 ~ T-1-23：实现主窗口、数据面板、预览面板、导出服务、生成记录写入，完成 GUI 闭环。
+
+### T-1-19 ~ T-1-23：界面、导出与记录 ✅
+
+**做了什么**
+- T-1-20：实现 `ui/data_panel.py`（DataPanel）：模板下拉、测试结果下拉（必选）、时间选择器（半天颗粒度）、环境复选框（10 个固定值 + 全选/取消全选）、测试范围可编辑列表、数据源导入按钮、生成按钮。导入测试计划后自动填充时间/环境/范围默认值。
+- T-1-21：实现 `ui/preview_panel.py`（PreviewPanel）：富文本预览编辑器 + 复制（富文本/纯文本双模式）+ 导出 Word + 保存为案例按钮。
+- T-1-22：实现 `core/export_service.py`（ExportService）：Word 导出（解析 HTML 颜色/加粗标记转 docx 段落格式）+ HTML/Markdown/纯文本导出 + 富文本复制。
+- T-1-23：实现 `core/generation_log_service.py`（GenerationLogService）：生成记录写入 generation_logs（耗时/过滤条件/手动输入/输出快照）+ 案例保存（关联模板+输入快照+输出内容）。
+- T-1-19：重写 `ui/main_window.py`（MainWindow）：菜单栏（文件/模板/数据源/帮助）+ 左右分割布局（DataPanel | PreviewPanel）+ 信号槽连接（生成/保存案例）。更新 `main.py` 加入启动初始化（建表+预置数据+标准模板）。
+
+**遇到什么问题**
+- **`QAction` 导入位置**：PyQt5 中 `QAction` 在 `PyQt5.QtWidgets`（非 QtGui，那是 PyQt6），首版从 QtGui 导入失败，已修正。
+- **中文引号嵌套**：preview_panel.py 占位文本中 `"生成"` 中文引号导致字符串语法错误，改为「生成」书名号。
+
+**明天要做什么**
+- T-1-24 ~ T-1-26：端到端联调、单元测试、must.md 验收核对。
+
+### T-1-24 ~ T-1-26：联调、测试与验收 ✅
+
+**做了什么**
+- T-1-24：端到端联调通过——启动应用 → 导入缺陷+测试计划 → 自动填充默认值 → 选模板 → 选测试结果 → 生成 → 预览 → 导出 Word（37289 bytes）→ 保存案例。生成记录与案例均正确入库。
+- T-1-25：编写 `tests/test_m1.py` 17 个单元测试，覆盖规则 1~8、颜色标记（通过/不通过）、导入（Excel/CSV/校验失败）、导出（Word/HTML）、性能（≤3s）。**17/17 全部通过**。
+- T-1-26：must.md 规范核对 27 项（技术栈/三层架构/5表/4类数据源/10预设变量/10环境/颜色Hex/规则1不自动判定/空值隐藏/不夸大/性能/4种导出/无网络依赖），**27/27 全部通过**。
+
+**遇到什么问题**
+- 验收脚本初版期望"9 个预设变量"，实际 PRD/must.md 列了 10 个（result/start_date/end_date/environments/test_scope/insufficient/uncovered/overview_text/main_issues/risks），修正期望值后 27/27 通过。这是验收脚本笔误，非实现问题。
+- 测试 teardown 时 Windows 下 SQLite 文件占用 `PermissionError`，已加 `close_all_sessions` + 容错忽略。
+
+**明天要做什么**
+- 阶段 1（M1 MVP）全部完成（26/26 任务 ✅），验收通过：单机可完成"导入 → 选模板 → 手动选结果 → 生成 → Word 导出/复制"闭环，17 单元测试通过，must.md 规范核对 27/27 通过。
+- 进入阶段 2（M2 智能增强）：从 T-2-1 开始，实现需求变更/未执行用例数据源 + 规则 9 项目风险 + 案例学习润色 + 多格式导出。
+
+---
+
+## 阶段 1 完成总结（2025-03-27）
+
+| 模块 | 任务 | 状态 |
+|------|------|------|
+| 数据层（ORM） | T-1-1 ~ T-1-3 | ✅ |
+| 数据输入模块 | T-1-4 ~ T-1-7 | ✅ |
+| 模板管理模块 | T-1-8 ~ T-1-10 | ✅ |
+| 核心生成引擎（规则 1~8） | T-1-11 ~ T-1-18 | ✅ |
+| 界面与导出 | T-1-19 ~ T-1-23 | ✅ |
+| M1 集成与验收 | T-1-24 ~ T-1-26 | ✅ |
+
+**M1 验收结论**：26 个任务全部完成，17 个单元测试通过，must.md 规范核对 27/27 通过。单机可完成"导入 → 选模板 → 手动选结果 → 生成 → Word 导出/复制"完整闭环，生成耗时 246ms（≤3s），颜色标记在预览/导出/复制三场景一致保留。具备进入阶段 2（M2 智能增强）开发条件。
+
 
 
 

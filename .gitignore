@@ -35,3 +35,10 @@ dist/
 .coverage
 htmlcov/
 
+# 测试生成的临时输出（保留 fixtures 输入文件）
+tests/fixtures/output_*.docx
+tests/fixtures/output_*.pdf
+tests/fixtures/output_*.html
+tests/fixtures/output_*.md
+tests/fixtures/output_*.txt
+

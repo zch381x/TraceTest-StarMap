@@ -279,3 +279,58 @@ def test_generation_performance():
     ))
     elapsed = time.time() - start
     assert elapsed < 3.0, f"生成耗时 {elapsed:.2f}s 超过 3s"
+
+
+# ========== BUG 修复测试（2026-07-24） ==========
+
+def test_bug002_date_halfday():
+    """BUG-002：时间支持上午/下午格式。"""
+    from utils.date_parser import parse_date
+    assert parse_date("2025-03-10 上午") == "2025年03月10日 上午"
+    assert parse_date("2025-03-10 下午") == "2025年03月10日 下午"
+    assert parse_date("2025-03-10") == "2025年03月10日 上午"  # 无时段默认上午
+
+
+def test_bug003_env_classification():
+    """BUG-003：环境分为 IM 与服务两类。"""
+    from utils.template_variables import IM_ENVIRONMENT_OPTIONS, SERVICE_ENVIRONMENT_OPTIONS
+    assert len(IM_ENVIRONMENT_OPTIONS) == 2
+    assert len(SERVICE_ENVIRONMENT_OPTIONS) == 8
+    # 两类合计等于全部环境
+    from utils.template_variables import ENVIRONMENT_VALUES
+    all_keys = [k for k, _ in IM_ENVIRONMENT_OPTIONS] + [k for k, _ in SERVICE_ENVIRONMENT_OPTIONS]
+    assert sorted(all_keys) == sorted(ENVIRONMENT_VALUES)
+
+
+def test_bug005_xls_import():
+    """BUG-005：.xls 文件导入支持。"""
+    from core.import_service import ImportService
+    svc = ImportService()
+    fixture = os.path.join(os.path.dirname(__file__), "fixtures", "defects.xls")
+    summary = svc.import_file(fixture, "defect")
+    assert summary.record_count == 2
+
+
+def test_bug006_plan_vs_scope_separated():
+    """BUG-006：测试计划与执行数据分开，规则 6 用 test_plan_modules。"""
+    from core.generation_engine import GenerationEngine, GenerationInput
+    eng = GenerationEngine()
+    out = eng.generate(GenerationInput(
+        template_id=1, result="测试通过",
+        test_scope=[{"name": "模块A", "is_block_verified": False},
+                    {"name": "模块B", "is_block_verified": False}],
+        test_plan_modules=["模块A", "模块B", "模块C"],  # 计划含 C 但未执行
+    ))
+    # 模块C 应识别为未覆盖
+    assert "模块C" in out.plain_text
+
+
+def test_bug007_requirement_change_text():
+    """BUG-007：需求变更支持文本输入。"""
+    from core.generation_engine import GenerationInput
+    manual = GenerationInput(
+        template_id=1, result="测试通过",
+        requirement_change="新增会员积分需求",
+    )
+    assert manual.requirement_change == "新增会员积分需求"
+

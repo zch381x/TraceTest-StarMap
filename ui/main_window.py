@@ -1,23 +1,24 @@
 """主窗口模块。
 
 对齐 PRD 6.1 节主界面布局：
-- 菜单栏：文件 | 模板 | 数据源 | 配置 | 帮助
+- 菜单栏：文件 | 数据源 | 帮助
 - 左侧面板（数据配置区）| 右侧面板（内容生成区）
 - 信号/槽连接：DataPanel.generate_requested -> MainWindow._on_generate
+
+BUG-001：移除模板选择菜单（直接用预置标准模板）。
 """
 
 from __future__ import annotations
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
-    QAction, QHBoxLayout, QMainWindow, QMessageBox, QSplitter, QStatusBar, QWidget,
+    QAction, QHBoxLayout, QMainWindow, QMessageBox, QSplitter, QWidget,
 )
 
 from core.generation_engine import GenerationEngine
 from core.generation_log_service import GenerationLogService
 from ui.data_panel import DataPanel
 from ui.preview_panel import PreviewPanel
-from ui.template_editor_dialog import TemplateEditorDialog
 
 
 class MainWindow(QMainWindow):
@@ -44,21 +45,9 @@ class MainWindow(QMainWindow):
         exit_action.triggered.connect(self.close)
         file_menu.addAction(exit_action)
 
-        # 模板菜单
-        tpl_menu = menubar.addMenu("模板")
-        new_tpl = QAction("新建模板", self)
-        new_tpl.triggered.connect(self._new_template)
-        tpl_menu.addAction(new_tpl)
-        edit_tpl = QAction("编辑模板", self)
-        edit_tpl.triggered.connect(self._edit_template)
-        tpl_menu.addAction(edit_tpl)
-        refresh_tpl = QAction("刷新模板列表", self)
-        refresh_tpl.triggered.connect(self._refresh_templates)
-        tpl_menu.addAction(refresh_tpl)
-
         # 数据源菜单
         ds_menu = menubar.addMenu("数据源")
-        import_action = QAction("导入数据...", self)
+        import_action = QAction("导入缺陷数据...", self)
         import_action.triggered.connect(self._open_import)
         ds_menu.addAction(import_action)
 
@@ -132,27 +121,13 @@ class MainWindow(QMainWindow):
 
     # ---------- 菜单动作 ----------
 
-    def _new_template(self) -> None:
-        dlg = TemplateEditorDialog(parent=self)
-        if dlg.exec_():
-            self._refresh_templates()
-
-    def _edit_template(self) -> None:
-        tid = self.data_panel.current_template_id()
-        if tid is None:
-            QMessageBox.warning(self, "提示", "请先在左侧选择一个模板")
-            return
-        dlg = TemplateEditorDialog(template_id=tid, parent=self)
-        if dlg.exec_():
-            self._refresh_templates()
-
-    def _refresh_templates(self) -> None:
-        self.data_panel.refresh_templates()
-        self.statusBar().showMessage("模板列表已刷新")
-
     def _open_import(self) -> None:
         from ui.import_dialog import ImportDialog
         dlg = ImportDialog(self)
+        # 预选缺陷数据类型
+        idx = dlg.type_combo.findData("defect")
+        if idx >= 0:
+            dlg.type_combo.setCurrentIndex(idx)
         dlg.imported.connect(self._on_data_source_imported)
         dlg.exec_()
 
@@ -161,8 +136,6 @@ class MainWindow(QMainWindow):
         ds_id = summary["data_source_id"]
         self.data_panel._data_source_ids[source_type] = ds_id
         self.data_panel._update_ds_status()
-        if source_type == "test_plan":
-            self.data_panel._apply_test_plan_defaults(ds_id)
         self.statusBar().showMessage(f"已导入: {summary['display_name']}")
 
     def _about(self) -> None:
@@ -170,6 +143,6 @@ class MainWindow(QMainWindow):
             self,
             "关于",
             "测试结果反馈内容自动生成系统\n"
-            "M1 MVP 版本\n"
+            "M1 MVP 版本（缺陷修复后）\n"
             "基于模板与历史案例自动生成测试结果反馈内容",
         )

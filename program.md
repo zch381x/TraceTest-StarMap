@@ -225,6 +225,37 @@
 
 **M1 验收结论**：26 个任务全部完成，17 个单元测试通过，must.md 规范核对 27/27 通过。单机可完成"导入 → 选模板 → 手动选结果 → 生成 → Word 导出/复制"完整闭环，生成耗时 246ms（≤3s），颜色标记在预览/导出/复制三场景一致保留。具备进入阶段 2（M2 智能增强）开发条件。
 
+---
+
+## 2026-07-24 · M1 验收后缺陷修复（BUG-001 ~ BUG-007）
+
+### 缺陷登记与修复 ✅
+
+**做了什么**
+- 创建 `defects.md` 登记 7 个用户反馈缺陷，逐个修复并标记状态。
+- **BUG-001**（移除模板选择）：移除 DataPanel 模板下拉与 MainWindow 模板菜单，生成直接用预置标准模板。
+- **BUG-002**（时间改上午/下午）：DataPanel 用 QDateEdit + 上午/下午下拉替换 QTimeEdit；重构 `date_parser.parse_date` 优先识别上午/下午，纯日期默认上午，兼容旧 HH:MM。
+- **BUG-003**（环境两类下拉）：DataPanel 用 IM 测试环境（2 项）+ 服务测试环境（8 项）两个下拉替换 10 个复选框；新增 `IM_ENVIRONMENT_OPTIONS`/`SERVICE_ENVIRONMENT_OPTIONS`，合计仍为 10 个固定环境。
+- **BUG-004**（测试计划改粘贴）：DataPanel 新增 `plan_edit` 文本框，粘贴计划测试的功能模块（每行一个）。
+- **BUG-005**（.xls 导入）：ImportService 新增 `_parse_xls()`（xlrd），按扩展名分流 .xls/.xlsx；安装 xlrd + xlwt，加入 requirements.txt。
+- **BUG-006**（计划与执行分开）：GenerationInput 新增 `test_plan_modules`；DataPanel 分设 `plan_edit`（测试计划）与 `scope_edit`（执行数据）；GenerationEngine 规则 6 用 test_plan_modules 对比测试范围识别未覆盖。
+- **BUG-007**（需求变更改文本）：DataPanel 新增 `req_edit` 单行文本；GenerationInput 新增 `requirement_change` 字段。
+- 新增 5 个 BUG 修复测试，端到端验证全部通过。
+
+**遇到什么问题**
+- `parse_date("2025-03-10")` 初版返回 `00:00`（dateparser 把纯日期解析为带时分），重构为先提取年月日再判断上午/下午/时分，修正后纯日期默认上午。
+- xlwt 需用 venv 的 pip 安装（系统 pip 装到了别处）。
+- 数据库被占用导致测试用临时数据库验证。
+
+**修改结果**
+- 7 个缺陷全部 ✅ 已修复，详见 defects.md。
+- 单元测试 22/22 通过（17 原有 + 5 新增），无回归。
+- 端到端验证：计划 5 模块/执行 4 模块正确识别"会员积分系统"未覆盖；时间显示上午/下午；.xls 导入 2 条；环境两类下拉。
+
+**明天要做什么**
+- 缺陷修复完成，可重新判定可用性。
+- 进入阶段 2（M2 智能增强）：规则 9 项目风险 + 案例学习润色 + 多格式导出 + 人工微调。
+
 
 
 

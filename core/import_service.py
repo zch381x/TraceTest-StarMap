@@ -60,7 +60,7 @@ class ImportService:
     """数据导入服务：解析文件 → 字段映射 → 校验 → 缓存入库。"""
 
     # 支持的文件格式
-    SUPPORTED_EXCEL = (".xlsx", ".xls")
+    SUPPORTED_EXCEL = (".xlsx", ".xls")  # .xlsx→openpyxl, .xls→xlrd
     SUPPORTED_CSV = (".csv",)
     SUPPORTED_JSON = (".json",)
 
@@ -86,7 +86,9 @@ class ImportService:
         ext = os.path.splitext(file_path)[1].lower()
 
         # 按格式解析为 records（list[dict]）
-        if ext in self.SUPPORTED_EXCEL:
+        if ext == ".xls":
+            records, raw_fields = self._parse_xls(file_path)
+        elif ext == ".xlsx":
             records, raw_fields = self._parse_excel(file_path)
         elif ext in self.SUPPORTED_CSV:
             records, raw_fields = self._parse_csv(file_path)
@@ -94,7 +96,7 @@ class ImportService:
             records, raw_fields = self._parse_json(file_path)
         else:
             raise ImportError(
-                f"不支持的文件格式: {ext}（仅支持 {self.SUPPORTED_EXCEL + self.SUPPORTED_CSV + self.SUPPORTED_JSON}）"
+                f"不支持的文件格式: {ext}（仅支持 .xlsx/.xls/.csv/.json）"
             )
 
         if not records:
@@ -124,7 +126,7 @@ class ImportService:
     # ---------- 解析器 ----------
 
     def _parse_excel(self, file_path: str) -> tuple[list[dict], list[str]]:
-        """解析 Excel（首行为表头）。"""
+        """解析 .xlsx Excel（首行为表头，openpyxl）。"""
         wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
         ws = wb.active
         rows = list(ws.iter_rows(values_only=True))
@@ -137,6 +139,31 @@ class ImportService:
             if all(c is None or str(c).strip() == "" for c in row):
                 continue  # 跳过空行
             rec = {headers[i]: row[i] for i in range(len(headers)) if i < len(row)}
+            records.append(rec)
+        return records, headers
+
+    def _parse_xls(self, file_path: str) -> tuple[list[dict], list[str]]:
+        """解析 .xls 旧格式 Excel（首行为表头，xlrd）。
+
+        BUG-005：缺陷数据为 .xls 文件时 openpyxl 不支持，改用 xlrd 解析。
+        xlrd 2.0+ 仅支持 .xls（不再支持 .xlsx），正好适配。
+        """
+        try:
+            import xlrd
+        except ImportError as e:
+            raise ImportError("解析 .xls 需安装 xlrd（pip install xlrd）") from e
+
+        book = xlrd.open_workbook(file_path)
+        sheet = book.sheet_by_index(0)
+        if sheet.nrows == 0:
+            return [], []
+        headers = [str(sheet.cell_value(0, c)).strip() if sheet.cell_value(0, c) else "" for c in range(sheet.ncols)]
+        records = []
+        for r in range(1, sheet.nrows):
+            row = [sheet.cell_value(r, c) for c in range(sheet.ncols)]
+            if all(str(c).strip() == "" for c in row):
+                continue  # 跳过空行
+            rec = {headers[c]: row[c] for c in range(len(headers))}
             records.append(rec)
         return records, headers
 

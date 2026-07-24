@@ -14,13 +14,13 @@ AFTERNOON_TIME = "14:00"
 
 
 def parse_date(raw: str | None) -> str | None:
-    """解析日期为标准格式 'YYYY年MM月DD日 HH:MM'。
+    """解析日期为标准格式。
 
-    支持多种输入：
-    - '2025-03-10 09:00'
-    - '2025/03/10 14:00'
-    - '2025年03月10日 09:00'
-    - '2025-03-10'（无时间则默认 09:00）
+    BUG-002：支持上午/下午粒度。
+    - '2025-03-10 上午' -> '2025年03月10日 上午'
+    - '2025-03-10 下午' -> '2025年03月10日 下午'
+    - '2025-03-10 09:00' -> '2025年03月10日 09:00'（兼容旧格式）
+    - '2025-03-10' -> '2025年03月10日 上午'（无时段默认上午）
     """
     if not raw:
         return None
@@ -28,29 +28,33 @@ def parse_date(raw: str | None) -> str | None:
     if not s:
         return None
 
-    # 尝试 dateparser 灵活解析
-    try:
-        import dateparser
-        dt = dateparser.parse(s, languages=["zh", "en"])
-        if dt:
-            return dt.strftime("%Y年%m月%d日 %H:%M")
-    except Exception:  # noqa: BLE001
-        pass
-
-    # 正则兜底：提取日期与时间
+    # 提取日期部分（年月日）
     m = re.search(r"(\d{4})[/\-年](\d{1,2})[/\-月](\d{1,2})", s)
-    if m:
-        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    if not m:
+        return None
+    y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+
+    # 优先识别上午/下午（BUG-002）
+    if "下午" in s:
+        halfday = "下午"
+    elif "上午" in s:
+        halfday = "上午"
+    else:
+        # 检查是否含 HH:MM 时分
         tm = re.search(r"(\d{1,2}):(\d{2})", s)
         if tm:
+            # 兼容旧 HH:MM 格式
             hh, mm = int(tm.group(1)), int(tm.group(2))
-        else:
-            hh, mm = 9, 0
-        try:
-            return datetime(y, mo, d, hh, mm).strftime("%Y年%m月%d日 %H:%M")
-        except ValueError:
-            return None
-    return None
+            try:
+                return datetime(y, mo, d, hh, mm).strftime("%Y年%m月%d日 %H:%M")
+            except ValueError:
+                return None
+        # 无时段默认上午
+        halfday = "上午"
+    try:
+        return f"{y}年{mo:02d}月{d:02d}日 {halfday}"
+    except ValueError:
+        return None
 
 
 def format_date_range(start: str | None, end: str | None) -> str:

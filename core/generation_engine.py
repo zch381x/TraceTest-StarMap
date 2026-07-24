@@ -39,16 +39,20 @@ class GenerationInput:
     """生成输入参数。
 
     对齐 TechnicalProposal.md 4.3 节 manual_inputs 结构。
+    BUG-006：测试计划（计划模块）与执行数据（测试范围）分开。
+    BUG-007：需求变更为文本输入。
     """
 
     template_id: int
     result: str | None = None                 # 规则1：必须手动选择
-    start_date: str | None = None              # 规则2
-    end_date: str | None = None               # 规则2
+    start_date: str | None = None              # 规则2：含上午/下午
+    end_date: str | None = None               # 规则2：含上午/下午
     environments: list[str] | None = None      # 规则3
-    test_scope: list[dict] | None = None       # 规则4
+    test_scope: list[dict] | None = None       # 规则4：实际执行的功能模块（执行数据）
+    test_plan_modules: list[str] | None = None  # BUG-006：计划测试的功能模块（测试计划）
+    requirement_change: str | None = None     # BUG-007：需求变更文本（一句话）
     data_source_ids: dict[str, int] = field(default_factory=dict)
-    # data_source_ids: {"defect": id, "test_plan": id, "unexecuted_case": id, ...}
+    # data_source_ids: {"defect": id, "unexecuted_case": id, ...}
     insufficient_override: list[dict] | None = None
     uncovered_override: list[dict] | None = None
 
@@ -60,6 +64,8 @@ class GenerationInput:
             "end_date": self.end_date,
             "environments": self.environments,
             "test_scope": self.test_scope,
+            "test_plan_modules": self.test_plan_modules,
+            "requirement_change": self.requirement_change,
             "data_source_ids": self.data_source_ids,
             "insufficient_override": self.insufficient_override,
             "uncovered_override": self.uncovered_override,
@@ -228,7 +234,12 @@ class GenerationEngine:
         if manual_input.uncovered_override is not None:
             uncovered = [CoverageItem(**i) for i in manual_input.uncovered_override]
         else:
-            plan_modules = self._extract_plan_modules(test_plan_data)
+            # BUG-006：计划模块优先用 manual_input.test_plan_modules（测试计划与执行数据分开）
+            # 兼容旧 test_plan 数据源的 modules 字段
+            if manual_input.test_plan_modules is not None:
+                plan_modules = manual_input.test_plan_modules
+            else:
+                plan_modules = self._extract_plan_modules(test_plan_data)
             uncovered = self.coverage_analyzer.analyze_uncovered(
                 test_scope, plan_modules, unexecuted_cases
             )

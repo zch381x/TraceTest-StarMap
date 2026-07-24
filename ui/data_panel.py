@@ -86,14 +86,14 @@ class DataPanel(QWidget):
         tl.addWidget(self.end_halfday)
         layout.addWidget(time_box)
 
-        # 测试环境（BUG-003：IM 测试环境、服务测试环境两个下拉）
-        env_box = QGroupBox("测试环境")
+        # 测试环境（BUG-003/009：IM 测试环境、服务测试环境两个下拉，必填）
+        env_box = QGroupBox("测试环境 *（必填，IM/服务至少选一个）")
         el = QVBoxLayout(env_box)
         # IM 测试环境
         im_row = QHBoxLayout()
         im_row.addWidget(QLabel("IM测试环境:"))
         self.im_env_combo = QComboBox()
-        self.im_env_combo.addItem("（不选）", "")
+        self.im_env_combo.addItem("（请选择）", "")
         for key, label in IM_ENVIRONMENT_OPTIONS:
             self.im_env_combo.addItem(f"{key}（{label}）", key)
         im_row.addWidget(self.im_env_combo, 1)
@@ -102,20 +102,34 @@ class DataPanel(QWidget):
         svc_row = QHBoxLayout()
         svc_row.addWidget(QLabel("服务测试环境:"))
         self.svc_env_combo = QComboBox()
-        self.svc_env_combo.addItem("（不选）", "")
+        self.svc_env_combo.addItem("（请选择）", "")
         for key, label in SERVICE_ENVIRONMENT_OPTIONS:
             self.svc_env_combo.addItem(f"{key}（{label}）", key)
         svc_row.addWidget(self.svc_env_combo, 1)
         el.addLayout(svc_row)
         layout.addWidget(env_box)
 
-        # 测试计划（BUG-004/006：文本框粘贴计划测试的功能模块）
-        plan_box = QGroupBox("测试计划（计划测试的功能模块，每行一个，直接粘贴）")
+        # 测试计划（BUG-004/006/012：文本框粘贴，可智能解析提取时间/环境/模块）
+        plan_box = QGroupBox("测试计划（粘贴测试计划内容，可点「智能解析」提取时间/环境/模块）")
         pl = QVBoxLayout(plan_box)
         self.plan_edit = QPlainTextEdit()
-        self.plan_edit.setPlaceholderText("粘贴计划测试的功能模块，每行一个，例如：\n用户登录功能\n支付迭代功能\n订单查询")
+        self.plan_edit.setPlaceholderText(
+            "粘贴测试计划内容，例如：\n"
+            "测试时间：2025-03-10 上午 - 2025-03-17 下午\n"
+            "测试环境：test1、IM：test12\n"
+            "用户登录功能\n支付迭代功能\n订单查询"
+        )
         self.plan_edit.setMaximumHeight(100)
         pl.addWidget(self.plan_edit)
+        parse_row = QHBoxLayout()
+        self.parse_btn = QPushButton("智能解析（提取时间/环境/模块）")
+        self.parse_btn.clicked.connect(self._parse_test_plan)
+        parse_row.addWidget(self.parse_btn)
+        parse_row.addStretch()
+        self.parse_status = QLabel("")
+        self.parse_status.setStyleSheet("color: #888;")
+        parse_row.addWidget(self.parse_status)
+        pl.addLayout(parse_row)
         layout.addWidget(plan_box)
 
         # 执行数据/测试范围（BUG-006：实际执行的功能模块，与测试计划分开）
@@ -127,11 +141,12 @@ class DataPanel(QWidget):
         sl.addWidget(self.scope_edit)
         layout.addWidget(scope_box)
 
-        # 需求变更（BUG-007：单行文本输入）
-        req_box = QGroupBox("需求变更（一句话描述，无需上传文件）")
+        # 需求变更（BUG-007/010：多行文本，每行一条，支持多条）
+        req_box = QGroupBox("需求变更（每行一条，可输入多条）")
         rl = QVBoxLayout(req_box)
-        self.req_edit = QLineEdit()
-        self.req_edit.setPlaceholderText("例如：新增会员积分需求，影响支付与订单模块")
+        self.req_edit = QPlainTextEdit()
+        self.req_edit.setPlaceholderText("每行一条需求变更，例如：\n新增会员积分需求，影响支付与订单模块\n修改登录逻辑，影响用户登录功能")
+        self.req_edit.setMaximumHeight(80)
         rl.addWidget(self.req_edit)
         layout.addWidget(req_box)
 
@@ -179,6 +194,75 @@ class DataPanel(QWidget):
             return []
         return [line.strip() for line in text.splitlines() if line.strip()]
 
+    def _parse_test_plan(self) -> None:
+        """BUG-012：智能解析测试计划文本，提取时间/环境/模块并填充到对应输入框。"""
+        from utils.test_plan_parser import parse_test_plan_text
+        text = self.plan_edit.toPlainText()
+        if not text.strip():
+            QMessageBox.warning(self, "提示", "请先粘贴测试计划内容")
+            return
+        parsed = parse_test_plan_text(text)
+
+        filled = []
+        # 填充时间
+        if parsed["start_date"]:
+            self._set_date(self.start_date, parsed["start_date"])
+            self._set_halfday(self.start_halfday, parsed["start_date"])
+            filled.append("起始时间")
+        if parsed["end_date"]:
+            self._set_date(self.end_date, parsed["end_date"])
+            self._set_halfday(self.end_halfday, parsed["end_date"])
+            filled.append("结束时间")
+        # 填充环境
+        if parsed["environments"]:
+            self._set_environments(parsed["environments"])
+            filled.append(f"环境({len(parsed['environments'])}个)")
+        # 填充模块到执行范围（计划模块也作为执行范围默认值，用户可改）
+        if parsed["modules"]:
+            # 测试计划框保留原文本；模块填入执行范围供用户确认
+            self.scope_edit.setPlainText("\n".join(parsed["modules"]))
+            # 同时把模块作为计划模块（plan_edit 已是原文本，这里不覆盖）
+            filled.append(f"模块({len(parsed['modules'])}个)")
+
+        if filled:
+            self.parse_status.setText("已提取: " + "、".join(filled))
+            self.parse_status.setStyleSheet("color: #00AA00;")
+        else:
+            self.parse_status.setText("未识别到时间/环境/模块，请检查格式")
+            self.parse_status.setStyleSheet("color: #DD0000;")
+
+    def _set_date(self, date_edit, date_str: str) -> None:
+        """从 'YYYY-MM-DD 上午' 设置 QDateEdit。"""
+        from PyQt5.QtCore import QDate
+        try:
+            ymd = date_str.split(" ")[0]
+            y, m, d = ymd.split("-")
+            date_edit.setDate(QDate(int(y), int(m), int(d)))
+        except (ValueError, IndexError):
+            pass
+
+    def _set_halfday(self, combo, date_str: str) -> None:
+        """从 'YYYY-MM-DD 上午/下午' 设置时段下拉。"""
+        if "下午" in date_str:
+            combo.setCurrentText("下午")
+        else:
+            combo.setCurrentText("上午")
+
+    def _set_environments(self, envs: list[str]) -> None:
+        """根据解析到的环境自动选择对应下拉项。"""
+        from utils.template_variables import IM_ENVIRONMENT_OPTIONS, SERVICE_ENVIRONMENT_OPTIONS
+        im_keys = [k for k, _ in IM_ENVIRONMENT_OPTIONS]
+        svc_keys = [k for k, _ in SERVICE_ENVIRONMENT_OPTIONS]
+        for env in envs:
+            if env in im_keys:
+                idx = self.im_env_combo.findData(env)
+                if idx >= 0:
+                    self.im_env_combo.setCurrentIndex(idx)
+            elif env in svc_keys:
+                idx = self.svc_env_combo.findData(env)
+                if idx >= 0:
+                    self.svc_env_combo.setCurrentIndex(idx)
+
     def get_test_scope(self) -> list[dict]:
         """从执行数据文本框解析实际执行模块（每行一个）。"""
         text = self.scope_edit.toPlainText().strip()
@@ -189,6 +273,13 @@ class DataPanel(QWidget):
             for line in text.splitlines()
             if line.strip()
         ]
+
+    def get_requirement_changes(self) -> list[str]:
+        """BUG-010：从需求变更文本框解析多条需求变更（每行一条）。"""
+        text = self.req_edit.toPlainText().strip()
+        if not text:
+            return []
+        return [line.strip() for line in text.splitlines() if line.strip()]
 
     # ---------- 缺陷数据导入 ----------
 
@@ -228,6 +319,12 @@ class DataPanel(QWidget):
             QMessageBox.warning(self, "提示", "请手动选择测试结果（系统不自动判定）")
             return
 
+        # BUG-009：测试环境必填（IM/服务至少选一个）
+        environments = self.selected_environments()
+        if not environments:
+            QMessageBox.warning(self, "提示", "请选择测试环境（IM 测试环境或服务测试环境至少选一个）")
+            return
+
         # BUG-002：时间格式 日期 + 上午/下午
         start = f"{self.start_date.date().toString('yyyy-MM-dd')} {self.start_halfday.currentText()}"
         end = f"{self.end_date.date().toString('yyyy-MM-dd')} {self.end_halfday.currentText()}"
@@ -236,18 +333,18 @@ class DataPanel(QWidget):
         test_scope = self.get_test_scope()
         test_plan_modules = self.get_test_plan_modules()
 
-        # BUG-007：需求变更文本
-        requirement_change = self.req_edit.text().strip() or None
+        # BUG-010：需求变更多条（每行一条）
+        requirement_changes = self.get_requirement_changes()
 
         manual = GenerationInput(
             template_id=template_id,
             result=result,
             start_date=start,
             end_date=end,
-            environments=self.selected_environments(),
+            environments=environments,
             test_scope=test_scope,
             test_plan_modules=test_plan_modules,
-            requirement_change=requirement_change,
+            requirement_change=requirement_changes,  # 改为列表
             data_source_ids=dict(self._data_source_ids),
         )
         self.generate_requested.emit(manual)

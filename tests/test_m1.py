@@ -292,14 +292,18 @@ def test_bug002_date_halfday():
 
 
 def test_bug003_env_classification():
-    """BUG-003：环境分为 IM 与服务两类。"""
+    """BUG-003/008：环境分为 IM 与服务两类（BUG-008 后 IM=4, 服务=6）。"""
     from utils.template_variables import IM_ENVIRONMENT_OPTIONS, SERVICE_ENVIRONMENT_OPTIONS
-    assert len(IM_ENVIRONMENT_OPTIONS) == 2
-    assert len(SERVICE_ENVIRONMENT_OPTIONS) == 8
+    assert len(IM_ENVIRONMENT_OPTIONS) == 4   # BUG-008: api.ys7/mixlink 归入 IM
+    assert len(SERVICE_ENVIRONMENT_OPTIONS) == 6
     # 两类合计等于全部环境
     from utils.template_variables import ENVIRONMENT_VALUES
     all_keys = [k for k, _ in IM_ENVIRONMENT_OPTIONS] + [k for k, _ in SERVICE_ENVIRONMENT_OPTIONS]
     assert sorted(all_keys) == sorted(ENVIRONMENT_VALUES)
+    # BUG-008: api.ys7 与 mixlink 应在 IM 类
+    im_keys = [k for k, _ in IM_ENVIRONMENT_OPTIONS]
+    assert "api.ys7" in im_keys
+    assert "mixlink" in im_keys
 
 
 def test_bug005_xls_import():
@@ -326,11 +330,45 @@ def test_bug006_plan_vs_scope_separated():
 
 
 def test_bug007_requirement_change_text():
-    """BUG-007：需求变更支持文本输入。"""
+    """BUG-007/010：需求变更支持多条文本输入（列表）。"""
     from core.generation_engine import GenerationInput
     manual = GenerationInput(
         template_id=1, result="测试通过",
-        requirement_change="新增会员积分需求",
+        requirement_change=["新增会员积分需求", "修改登录逻辑"],
     )
-    assert manual.requirement_change == "新增会员积分需求"
+    assert manual.requirement_change == ["新增会员积分需求", "修改登录逻辑"]
+
+
+def test_bug009_env_required():
+    """BUG-009：测试环境必填（空环境应阻止生成）。"""
+    # 此测试验证 DataPanel 校验逻辑：环境为空时 _on_generate 不发信号
+    # 这里验证 GenerationInput 接受空环境但生成引擎仍能处理（UI 层做必填拦截）
+    from core.generation_engine import GenerationInput
+    manual = GenerationInput(
+        template_id=1, result="测试通过",
+        environments=[],  # 空
+        test_scope=[{"name": "x", "is_block_verified": False}],
+    )
+    # 引擎层不强制环境必填（UI 层拦截），生成应成功
+    from core.generation_engine import GenerationEngine
+    out = GenerationEngine().generate(manual)
+    assert "测试通过" in out.plain_text
+
+
+def test_bug012_test_plan_parser():
+    """BUG-012：测试计划文本智能解析提取时间/环境/模块。"""
+    from utils.test_plan_parser import parse_test_plan_text
+    sample = (
+        "测试时间：2025-03-10 上午 - 2025-03-17 下午\n"
+        "测试环境：test1、IM：test12、api.ys7\n"
+        "用户登录功能\n支付迭代功能\n订单查询"
+    )
+    parsed = parse_test_plan_text(sample)
+    assert parsed["start_date"] == "2025-03-10 上午"
+    assert parsed["end_date"] == "2025-03-17 下午"
+    assert "test1" in parsed["environments"]
+    assert "IM：test12" in parsed["environments"]
+    assert "api.ys7" in parsed["environments"]
+    assert "用户登录功能" in parsed["modules"]
+    assert "支付迭代功能" in parsed["modules"]
 

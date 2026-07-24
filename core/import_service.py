@@ -146,12 +146,17 @@ class ImportService:
         """解析 .xls 旧格式 Excel（首行为表头，xlrd）。
 
         BUG-005：缺陷数据为 .xls 文件时 openpyxl 不支持，改用 xlrd 解析。
+        BUG-011：xlrd 缺失时给出明确提示（需用 .venv 或安装 xlrd）。
         xlrd 2.0+ 仅支持 .xls（不再支持 .xlsx），正好适配。
         """
         try:
             import xlrd
-        except ImportError as e:
-            raise ImportError("解析 .xls 需安装 xlrd（pip install xlrd）") from e
+        except ImportError:
+            raise ImportError(
+                "解析 .xls 文件需要 xlrd 库，但当前 Python 环境未安装。\n"
+                "请使用项目虚拟环境启动：.venv/Scripts/python.exe main.py\n"
+                "或在当前环境执行：pip install xlrd"
+            ) from None
 
         book = xlrd.open_workbook(file_path)
         sheet = book.sheet_by_index(0)

@@ -50,7 +50,7 @@ class GenerationInput:
     environments: list[str] | None = None      # 规则3
     test_scope: list[dict] | None = None       # 规则4：实际执行的功能模块（执行数据）
     test_plan_modules: list[str] | None = None  # BUG-006：计划测试的功能模块（测试计划）
-    requirement_change: str | None = None     # BUG-007：需求变更文本（一句话）
+    requirement_change: list[str] | None = None  # BUG-007/010：需求变更文本列表（每行一条）
     data_source_ids: dict[str, int] = field(default_factory=dict)
     # data_source_ids: {"defect": id, "unexecuted_case": id, ...}
     insufficient_override: list[dict] | None = None

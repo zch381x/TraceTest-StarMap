@@ -40,10 +40,13 @@ ENVIRONMENT_VALUES = [key for key, _ in ENVIRONMENT_OPTIONS]
 # 环境值 -> 说明 映射
 ENVIRONMENT_LABELS = dict(ENVIRONMENT_OPTIONS)
 
-# 环境分类（BUG-003：分为 IM 测试环境、服务测试环境两类）
+# 环境分类（BUG-003/008：分为 IM 测试环境、服务测试环境两类）
+# BUG-008：api.ys7（IM线上环境）、mixlink（线上版本）归入 IM 类
 IM_ENVIRONMENT_OPTIONS = [
     ("IM：test12", "IM 服务测试环境 12"),
     ("IM：test13", "IM 服务测试环境 13"),
+    ("api.ys7", "萤石 API 环境（IM 线上）"),
+    ("mixlink", "混合链路环境（线上版本）"),
 ]
 SERVICE_ENVIRONMENT_OPTIONS = [
     ("test1", "测试环境 1"),
@@ -51,9 +54,7 @@ SERVICE_ENVIRONMENT_OPTIONS = [
     ("test3", "测试环境 3"),
     ("test4", "测试环境 4"),
     ("test5", "测试环境 5"),
-    ("mixlink", "混合链路环境"),
     ("rtcvcsin.ezv-test", "RTC VCS 测试环境"),
-    ("api.ys7", "萤石 API 环境"),
 ]
 
 # 半天时段选项（BUG-002：测试时间改为上午/下午粒度）

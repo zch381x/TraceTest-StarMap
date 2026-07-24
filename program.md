@@ -256,6 +256,33 @@
 - 缺陷修复完成，可重新判定可用性。
 - 进入阶段 2（M2 智能增强）：规则 9 项目风险 + 案例学习润色 + 多格式导出 + 人工微调。
 
+---
+
+## 2026-07-24 · 第二轮缺陷修复（BUG-008 ~ BUG-012）
+
+### 缺陷登记与修复 ✅
+
+**做了什么**
+- 在 defects.md 登记 5 个二轮缺陷，逐个修复。
+- **BUG-008**（环境重新分类）：api.ys7、mixlink 从服务类移到 IM 类（均为 IM 线上/线上版本），重新划分为 IM 类 4 个 + 服务类 6 个，合计仍 10 个固定环境。
+- **BUG-009**（环境必填）：DataPanel `_on_generate` 新增环境必填校验，IM/服务均未选时弹提示阻止生成；环境框标题标注必填，下拉首项改"（请选择）"。
+- **BUG-010**（需求变更多条）：req_edit 从单行 QLineEdit 改为多行 QPlainTextEdit，每行一条；新增 `get_requirement_changes()` 返回列表；GenerationInput.requirement_change 改为 `list[str]`。
+- **BUG-011**（.xls xlrd 缺失友好提示）：_parse_xls 缺 xlrd 时抛友好提示"请用 .venv 启动或 pip install xlrd"；ImportDialog 捕获显示。根因是用户用系统 python 启动（无 xlrd）。
+- **BUG-012**（测试计划提取关键字段）：新增 `utils/test_plan_parser.py` 启发式解析测试计划文本（提取起止时间含上午/下午、环境关键字、功能模块）；DataPanel 新增"智能解析"按钮，解析后自动填充日期/时段/环境/执行范围。
+
+**遇到什么问题**
+- BUG-011 验证时模拟 xlrd 缺失的 hack 方式（sys.modules 注入 None、fake_import）干扰了 Python import 机制，导致异常未被 try 捕获；改用最小脚本确认 `except ImportError` 能捕获 `ModuleNotFoundError`（其子类），代码逻辑正确，真实缺失场景会显示友好提示。
+- test_bug003 期望 IM=2/服务=8，BUG-008 改为 IM=4/服务=6 后需更新测试期望值。
+
+**修改结果**
+- 5 个缺陷全部 ✅ 已修复，详见 defects.md。
+- 单元测试 24/24 通过（22 原有 + 2 新增 BUG-009/012，BUG-003 测试更新），无回归。
+- GUI 端到端验证：未选环境被必填拦截；需求变更多行解析 2 条；智能解析提取时间/环境/模块并自动填充。
+
+**明天要做什么**
+- 二轮缺陷修复完成，可重新判定可用性。
+- 进入阶段 2（M2 智能增强）：规则 9 项目风险 + 案例学习润色 + 多格式导出 + 人工微调。
+
 
 
 

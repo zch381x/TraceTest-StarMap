@@ -372,3 +372,47 @@ def test_bug012_test_plan_parser():
     assert "用户登录功能" in parsed["modules"]
     assert "支付迭代功能" in parsed["modules"]
 
+
+def test_bug013_clean_scope_no_number_stacking():
+    """BUG-013：清洗测试范围，去序号前缀、过滤标题行，无序号堆叠。"""
+    from utils.test_scope_parser import clean_test_scope
+    sample = (
+        "【测试人员】袁辉，张成浩\n"
+        "【测试设备】PC，ios\n"
+        "【测试范围】\n"
+        "1.B4继续回归小觅AI会前功能\n"
+        "需求变更：小觅AI开关改版\n"
+        "2.缺陷验证：验证B1-B3轮缺陷\n"
+        "会前：智能预约会议\n"
+    )
+    result = clean_test_scope(sample)
+    # 无标题行
+    assert all("测试人员" not in m for m in result)
+    assert all("测试设备" not in m for m in result)
+    # 无序号堆叠（不应出现 "1.B4" 这种原序号残留）
+    assert all(not m.startswith("1.") or m.startswith("1") is False for m in result if m[0:1].isdigit() and "." in m[:3])
+    # 真实模块保留
+    assert any("B4继续回归" in m for m in result)
+    assert any("缺陷验证" in m for m in result)
+    assert any("智能预约会议" in m for m in result)
+    # 需求变更标签行被过滤
+    assert all(not m.startswith("需求变更") for m in result)
+
+
+def test_bug014_clean_scope_truncate_service_unit():
+    """BUG-014：遇到"服务单元影响范围"截断，不在测试范围显示。"""
+    from utils.test_scope_parser import clean_test_scope
+    sample = (
+        "1.功能测试\n"
+        "2.兼容性测试\n"
+        "12.服务单元影响范围：xxx\n"
+        "13.不应出现的内容\n"
+    )
+    result = clean_test_scope(sample)
+    # 服务单元影响范围及之后内容不出现
+    assert all("服务单元影响范围" not in m for m in result)
+    assert all("不应出现的内容" not in m for m in result)
+    # 之前的内容保留
+    assert any("功能测试" in m for m in result)
+    assert any("兼容性测试" in m for m in result)
+

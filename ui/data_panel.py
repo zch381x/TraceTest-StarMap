@@ -188,11 +188,10 @@ class DataPanel(QWidget):
     # ---------- 测试计划/范围（BUG-004/006：文本框解析） ----------
 
     def get_test_plan_modules(self) -> list[str]:
-        """从测试计划文本框解析计划模块列表（每行一个）。"""
-        text = self.plan_edit.toPlainText().strip()
-        if not text:
-            return []
-        return [line.strip() for line in text.splitlines() if line.strip()]
+        """从测试计划文本框解析计划模块列表（清洗序号与标题行）。"""
+        from utils.test_scope_parser import clean_test_plan_modules
+        text = self.plan_edit.toPlainText()
+        return clean_test_plan_modules(text)
 
     def _parse_test_plan(self) -> None:
         """BUG-012：智能解析测试计划文本，提取时间/环境/模块并填充到对应输入框。"""
@@ -264,14 +263,12 @@ class DataPanel(QWidget):
                     self.svc_env_combo.setCurrentIndex(idx)
 
     def get_test_scope(self) -> list[dict]:
-        """从执行数据文本框解析实际执行模块（每行一个）。"""
-        text = self.scope_edit.toPlainText().strip()
-        if not text:
-            return []
+        """从执行数据文本框解析实际执行模块（清洗序号与标题行）。"""
+        from utils.test_scope_parser import clean_test_scope
+        text = self.scope_edit.toPlainText()
         return [
-            {"name": line.strip(), "is_block_verified": False}
-            for line in text.splitlines()
-            if line.strip()
+            {"name": m, "is_block_verified": False}
+            for m in clean_test_scope(text)
         ]
 
     def get_requirement_changes(self) -> list[str]:

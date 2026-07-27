@@ -90,6 +90,10 @@ def parse_test_plan_text(text: str) -> dict:
         if re.search(r"(时间|环境|日期|起止|开始|结束|轮次)", ln) and len(ln) < 30:
             used_lines.add(i)
             continue
-    result["modules"] = [lines[i] for i in range(len(lines)) if i not in used_lines]
+    candidate_modules = [lines[i] for i in range(len(lines)) if i not in used_lines]
+
+    # BUG-013/014：复用清洗器，去除序号前缀、过滤标题行、截断"服务单元影响范围"
+    from utils.test_scope_parser import clean_test_scope
+    result["modules"] = clean_test_scope("\n".join(candidate_modules))
 
     return result
